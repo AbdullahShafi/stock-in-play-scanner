@@ -1,0 +1,11 @@
+tests/
+reports/
+.sip_state/
+__pycache__/
+*.pyc
+*.egg-info/
+.env
+.git/
+data/
+README.md
+DEPLOY.md

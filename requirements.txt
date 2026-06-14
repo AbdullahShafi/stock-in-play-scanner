@@ -1,0 +1,5 @@
+# Needed only for the live Alpaca provider. The engine + sample provider run
+# on the standard library alone (so `--provider sample` works with no installs).
+requests>=2.31.0
+python-dotenv>=1.0.0
+PyYAML>=6.0

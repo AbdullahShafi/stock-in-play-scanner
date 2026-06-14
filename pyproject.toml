@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sipscan"
+version = "0.1.0"
+description = "Stock-in-Play hybrid swing scanner — your Top 3 setups a day"
+requires-python = ">=3.9"
+dependencies = [
+    "requests>=2.31.0",
+    "python-dotenv>=1.0.0",
+    "PyYAML>=6.0",
+]
+
+[project.scripts]
+sipscan = "sipscan.cli:main"
+
+[tool.setuptools]
+packages = ["sipscan", "sipscan.providers"]

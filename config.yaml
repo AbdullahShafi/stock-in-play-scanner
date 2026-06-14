@@ -1,0 +1,54 @@
+# Stock-in-Play scanner config. These values match the built-in defaults — edit
+# to tune the strategy. Anything you omit falls back to the default. This file is
+# auto-loaded when you run from this directory (or pass --config path).
+
+provider: alpaca          # alpaca | sample
+feed: iex                 # real-time PRICE feed for snapshots: iex (free) | sip (paid realtime)
+bars_feed: sip            # VOLUME/bar feed for ADV/ATR/RVOL. sip = true consolidated volume
+                          # (free for data >15 min old). DO NOT use iex here — it reports only
+                          # IEX-exchange volume (~3% of real) and breaks the 2M ADV gate.
+max_watchlist: 3          # Focus Cap — never more than N names
+news_fetch_limit: 20      # only pull news for the strongest N (saves API calls)
+
+universe:
+  use_movers: true        # seed from biggest gainers/losers
+  use_most_actives: true  # seed from highest-volume names
+  movers_top: 50
+  actives_top: 50
+  watchlist_csv: ""       # optional CSV with a 'symbol' column to always include
+  extra_symbols: []
+  exclude_symbols: []
+
+# Hard quantitative gates (the "Participation" filter)
+filters:
+  min_gap_pct: 3.0        # must gap +/- 3% pre-open
+  min_adv: 2000000        # average daily volume > 2M shares
+  min_atr: 1.00           # ATR > $1.00
+  min_price: 3.0          # avoid sub-$3 noise
+  max_price: 0            # 0 = no cap
+
+# Relative volume (Arvol)
+rvol:
+  premarket_trend_floor: 0.10   # >=10% premarket => possible trend day
+  opening_range_priority: 0.30  # 30% of ADV in first 10 min = high priority
+  min_rvol_gate: 0.10           # below this => Low-RV reject (unless primary catalyst)
+
+# Composite weights (Reason + Participation + Structure)
+weights:
+  reason: 0.35
+  participation: 0.35
+  structure: 0.30
+
+# Capital-protection / avoidance rules
+avoidance:
+  block_dead_stocks: true       # no catalyst AND no unusual volume
+  block_low_rv: true            # weak relative volume
+  exclude_no_mans_land: true    # messy mid-range, no clean level
+  comfort_min_composite: 70     # familiar names only if strongly in play
+  comfort_names: [TSLA, AAPL, AMZN, NVDA, MSFT, META, GOOGL, GOOG, SPY, QQQ, AMD, NFLX]
+
+# If-then plan skeleton
+plan:
+  stop_atr_mult: 1.0
+  target1_r: 1.5
+  target2_r: 3.0

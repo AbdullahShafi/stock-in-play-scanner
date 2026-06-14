@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: sip-dashboard
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: SIP_DEPLOY
+        value: "1"
+      - key: SIP_PROVIDER
+        value: alpaca
+      # Secrets — set these in the Render dashboard, never commit them.
+      - key: ALPACA_API_KEY
+        sync: false
+      - key: ALPACA_API_SECRET
+        sync: false
+      - key: SIP_DASH_PASSWORD
+        sync: false
