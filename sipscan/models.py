@@ -157,9 +157,11 @@ class ScanResult:
     universe_size: int
     market: Optional[MarketContext]
     candidates: List[Candidate]          # everything that was scored
-    top: List[Candidate]                 # the focused Top-N watchlist
+    top: List[Candidate]                 # the focused Top-N (passed all gates)
     counts: dict = field(default_factory=dict)
     bars_feed: str = ""
+    watchlist: List[Candidate] = field(default_factory=list)  # top names by score, always populated
+    as_of_session: str = ""              # which session the data is from (live / last completed)
 
 
 @dataclass

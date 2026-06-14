@@ -149,7 +149,9 @@ class SampleProvider(MarketDataProvider):
     def get_snapshots(self, symbols: List[str]) -> Dict[str, Snapshot]:
         return {s: self._snapshots[s] for s in symbols if s in self._snapshots}
 
-    def get_daily_bars(self, symbols: List[str], lookback_days: int) -> Dict[str, List[Bar]]:
+    def get_daily_bars(
+        self, symbols: List[str], lookback_days: int, through_now: bool = False
+    ) -> Dict[str, List[Bar]]:
         return {s: self._daily[s][-lookback_days:] for s in symbols if s in self._daily}
 
     def get_news(self, symbol: str, start_iso: str, limit: int) -> List[NewsItem]:

@@ -105,7 +105,45 @@ h1{font-size:20px;font-weight:600;margin:0}
 .rej{font-size:13px;color:#9aa3b2;margin:4px 0}
 .disc{color:#6b7686;font-size:12px;margin-top:24px;border-top:1px solid #232834;padding-top:12px}
 a.refresh{color:#3f8cff;text-decoration:none;font-size:13px}
+.showing{font-size:14px;color:#c4ccda;margin:8px 0 0}.showing b{color:#fff}
+.sech{font-size:16px;font-weight:500;margin:22px 0 10px;color:#e6e8ee}
+.wl{width:100%;border-collapse:collapse;font-size:13px}
+.wl th{text-align:left;color:#9aa3b2;font-weight:500;padding:6px 8px;border-bottom:1px solid #232834;white-space:nowrap}
+.wl td{padding:6px 8px;border-bottom:1px solid #1b1f27;white-space:nowrap}
+.wl td.reason{white-space:normal;color:#c4ccda}
+.okp{background:#143524;color:#5fd39b;border-radius:6px;padding:2px 7px;font-size:12px}
+.rejp{background:#2a2f3a;color:#9aa3b2;border-radius:6px;padding:2px 7px;font-size:12px}
 """
+
+
+def _watchlist_table(result) -> str:
+    rows = result.watchlist or []
+    if not rows:
+        return ""
+    body = ""
+    for i, c in enumerate(rows, 1):
+        p = c.participation
+        gap_cls = "pos" if p.gap_pct >= 0 else "neg"
+        if c.rejected:
+            reason = (c.reject_reasons[0].split("—")[0].split("(")[0].strip()
+                      if c.reject_reasons else "filtered")
+            status = f'<span class="rejp">{escape(reason)}</span>'
+        else:
+            status = '<span class="okp">in play</span>'
+        rvol = escape(p.tier.split("(")[0].strip())
+        cat = escape((c.catalyst.headline or "")[:48]) if c.catalyst else ""
+        body += (
+            f"<tr><td>{i}</td><td class='tk'>{escape(c.symbol)}</td>"
+            f"<td>{c.direction}</td><td class='{gap_cls}'>{p.gap_pct:+.1f}%</td>"
+            f"<td>{rvol}</td><td>{_money(p.atr)}</td><td>{shares(p.adv)}</td>"
+            f"<td>{c.composite}</td><td class='reason'>{cat}</td><td>{status}</td></tr>"
+        )
+    return (
+        f'<h2 class="sech">In play this session — top {len(rows)} by score</h2>'
+        f'<table class="wl"><thead><tr><th>#</th><th>Sym</th><th>Dir</th><th>Gap</th>'
+        f'<th>RVOL</th><th>ATR</th><th>ADV</th><th>Score</th><th>Reason</th><th>Status</th>'
+        f'</tr></thead><tbody>{body}</tbody></table>'
+    )
 
 
 def render_dashboard_html(result, data_status: str) -> str:
@@ -142,30 +180,25 @@ def render_dashboard_html(result, data_status: str) -> str:
     if result.top:
         cards = "".join(_card(i, cand) for i, cand in enumerate(result.top, 1))
     else:
-        cards = '<div class="none">No "Stock in Play" setups passed all gates. Patience is a position.</div>'
+        cards = ('<div class="none">No names cleared every gate this session — '
+                 'see the full watchlist below.</div>')
 
-    rejects = [x for x in result.candidates if x.rejected]
-    rej_html = ""
-    if rejects:
-        rows = "".join(
-            f'<div class="rej">{escape(x.symbol)} · gap {x.snapshot.gap_pct:+.1f}% — '
-            f'{escape(x.reject_reasons[0] if x.reject_reasons else "")}</div>'
-            for x in rejects[:12]
-        )
-        rej_html = f"<h3 style='font-size:15px;color:#c4ccda'>Filtered out ({len(rejects)})</h3>{rows}"
+    watchlist = _watchlist_table(result)
 
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="180"><title>Stock-in-Play · Top 3</title>
 <style>{PAGE_CSS}</style></head><body><div class="wrap">
 <h1>Stock-in-Play · Top 3 daily scan</h1>
-<div class="sub">Source: {escape(src)} · Generated {ts} ET · Session: {escape(result.session)}
+<div class="sub">Source: {escape(src)} · Generated {ts} ET
 &nbsp; <a class="refresh" href="/?refresh=1">↻ refresh</a></div>
+<div class="showing">Showing: <b>{escape(result.as_of_session)}</b></div>
 <div class="badges">{badge}</div>
 <div class="mkt">{mkt}</div>
 <div class="funnel">{funnel}</div>
+<h2 class="sech">Top setups — cleared every gate</h2>
 {cards}
-{rej_html}
+{watchlist}
 <div class="disc">Educational tool implementing the "Stock in Play" framework.
 Not financial advice — confirm every plan, level, and catalyst yourself.</div>
 </div></body></html>"""

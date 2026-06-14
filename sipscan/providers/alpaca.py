@@ -179,10 +179,16 @@ class AlpacaProvider(MarketDataProvider):
         return {s: sum(b.v for b in bl) for s, bl in bars.items()}
 
     # ---- bars ------------------------------------------------------------
-    def get_daily_bars(self, symbols: List[str], lookback_days: int) -> Dict[str, List[Bar]]:
+    def get_daily_bars(
+        self, symbols: List[str], lookback_days: int, through_now: bool = False
+    ) -> Dict[str, List[Bar]]:
         start = (now_et().date() - timedelta(days=int(lookback_days * 1.6) + 5)).isoformat()
-        # Completed sessions only (exclude today's partial bar) for clean ADV/ATR/52w.
-        end = now_et().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+        if through_now:
+            # Include the most recent COMPLETED session (e.g. Friday on a weekend).
+            end = self._recent_cap()
+        else:
+            # Completed sessions only (exclude today's partial bar) for clean ADV/ATR/52w.
+            end = now_et().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
         return self._fetch_bars(symbols, "1Day", start, end, self.bars_feed)
 
     def get_intraday_bars(

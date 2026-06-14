@@ -24,8 +24,14 @@ class MarketDataProvider(ABC):
         """Latest snapshot (price, prev close, today's open/volume) per symbol."""
 
     @abstractmethod
-    def get_daily_bars(self, symbols: List[str], lookback_days: int) -> Dict[str, List[Bar]]:
-        """Daily OHLCV bars (oldest -> newest) per symbol."""
+    def get_daily_bars(
+        self, symbols: List[str], lookback_days: int, through_now: bool = False
+    ) -> Dict[str, List[Bar]]:
+        """Daily OHLCV bars (oldest -> newest) per symbol.
+
+        through_now=True includes the most recent completed session's bar (used
+        in EOD mode when the market is closed); False excludes today's partial bar.
+        """
 
     @abstractmethod
     def get_intraday_bars(

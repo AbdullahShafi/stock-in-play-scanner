@@ -16,6 +16,7 @@ from .models import (
     MiddayHit,
     Participation,
     ScanResult,
+    Snapshot,
 )
 from .scoring import (
     apply_gates,
@@ -80,12 +81,49 @@ def _market_context(snaps, bars, cfg, now, feed) -> MarketContext:
     return MarketContext(as_of=now.isoformat(), feed=feed, benchmarks=bench, regime=regime)
 
 
+def _eod_snapshots(bars) -> dict:
+    """Build snapshots from the most recent COMPLETED daily bar (e.g. Friday on a
+    weekend) so the scan reflects the last real session when the market is shut."""
+    out = {}
+    for sym, b in bars.items():
+        if len(b) < 2:
+            continue
+        sb, pb = b[-1], b[-2]
+        out[sym] = Snapshot(
+            symbol=sym, price=sb.c, prev_close=pb.c, day_open=sb.o,
+            day_high=sb.h, day_low=sb.l, day_volume=sb.v,
+            premarket_volume=None, session="closed", as_of=sb.t,
+        )
+    return out
+
+
+def _session_label(snaps, eod: bool) -> str:
+    date = None
+    for s in snaps.values():
+        if s.as_of:
+            date = str(s.as_of)[:10]
+            break
+    if eod:
+        return f"{date} close · last completed session" if date else "last completed session"
+    return f"live · {date}" if date else "live"
+
+
 def run_scan(provider, cfg) -> ScanResult:
     now = now_et()
     sess = session_for(now)
+    # EOD mode: when the market is shut, show the last completed session (e.g. Friday
+    # on a weekend) from daily bars so the dashboard is never empty. The synthetic
+    # sample provider keeps its built-in scenario.
+    eod = sess == "closed" and getattr(provider, "name", "") != "sample"
 
     universe = build_universe(provider, cfg)
-    snaps = provider.get_snapshots(universe)
+
+    if eod:
+        bars = provider.get_daily_bars(universe, cfg.structure.lookback_days, through_now=True)
+        snaps = _eod_snapshots(bars)
+    else:
+        snaps = provider.get_snapshots(universe)
+        bars = {}
 
     # Pre-filter on the cheap gates (gap + price) before pulling history.
     pre: List[str] = []
@@ -99,12 +137,17 @@ def run_scan(provider, cfg) -> ScanResult:
             continue
         pre.append(sym)
 
-    bars = provider.get_daily_bars(pre, cfg.structure.lookback_days) if pre else {}
+    if not eod:
+        bars = provider.get_daily_bars(pre, cfg.structure.lookback_days) if pre else {}
 
-    # Benchmarks / market context.
+    # Benchmarks / market context (same session basis as the scan).
     bench_syms = cfg.relative_strength.benchmarks
-    bench_bars = provider.get_daily_bars(bench_syms, cfg.structure.lookback_days)
-    bench_snaps = provider.get_snapshots(bench_syms)
+    if eod:
+        bench_bars = provider.get_daily_bars(bench_syms, cfg.structure.lookback_days, through_now=True)
+        bench_snaps = _eod_snapshots(bench_bars)
+    else:
+        bench_bars = provider.get_daily_bars(bench_syms, cfg.structure.lookback_days)
+        bench_snaps = provider.get_snapshots(bench_syms)
     market = _market_context(bench_snaps, bench_bars, cfg, now, cfg.feed)
     primary = cfg.relative_strength.benchmark
     spy_bars = bench_bars.get(primary, [])
@@ -153,8 +196,10 @@ def run_scan(provider, cfg) -> ScanResult:
         cands.append(cand)
 
     # Reason pillar: fetch news only for the strongest names (saves API calls).
+    # When showing a past session (EOD), widen the window to catch that day's news.
     cands.sort(key=lambda c: c.participation_score + c.structure_score, reverse=True)
-    start_iso = (now - timedelta(hours=cfg.catalyst.lookback_hours)).isoformat()
+    lookback_h = cfg.catalyst.lookback_hours + (96 if eod else 0)
+    start_iso = (now - timedelta(hours=lookback_h)).isoformat()
     for idx, cand in enumerate(cands):
         if idx < cfg.news_fetch_limit:
             try:
@@ -173,6 +218,9 @@ def run_scan(provider, cfg) -> ScanResult:
             cand.plan = build_plan(cand, cfg)
 
     top = select_top(cands, cfg)
+    # Always-on watchlist: the strongest names by composite, gates passed or not,
+    # so the dashboard is never empty (you still see the session's most in-play names).
+    watchlist = sorted(cands, key=lambda c: c.composite, reverse=True)[:10]
 
     passed = [c for c in cands if not c.rejected]
     reason_tally = {}
@@ -204,6 +252,8 @@ def run_scan(provider, cfg) -> ScanResult:
         candidates=cands,
         top=top,
         counts=counts,
+        watchlist=watchlist,
+        as_of_session=_session_label(snaps, eod),
     )
 
 

@@ -61,7 +61,7 @@ def _header(result: ScanResult) -> str:
     c = result.counts
     line1 = bold("  STOCK-IN-PLAY  ·  Top-3 Daily Scan")
     line2 = dim(
-        f"  Source: {src}  ·  Generated {ts} ET  ·  Session: {result.session}"
+        f"  Source: {src}  ·  {ts} ET  ·  Showing: {result.as_of_session or result.session}"
     )
     dd = c.get("data_dropped", 0)
     drop = f"   ({dd} dropped for data quality)" if dd else ""
@@ -245,12 +245,14 @@ def render_scan_json(result: ScanResult) -> str:
         "source": result.source,
         "feed": result.feed,
         "session": result.session,
+        "as_of_session": result.as_of_session,
         "counts": result.counts,
         "market": None if not result.market else {
             "regime": result.market.regime,
             "benchmarks": result.market.benchmarks,
         },
         "top": [_cand_dict(c) for c in result.top],
+        "watchlist": [_cand_dict(c) for c in result.watchlist],
         "filtered": [_cand_dict(c) for c in result.candidates if c.rejected],
         "disclaimer": DISCLAIMER,
     }
